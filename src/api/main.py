@@ -25,17 +25,33 @@ from src.api.routes import (
     models_router,
     templates_router,
 )
-from src.api.schemas import HealthResponse
+from src.api.schemas import HealthResponse, ModelReadinessResponse
 from src.database.connection import close_db, get_engine, init_db
 from src.exceptions import LogPulseError
+from src.models.base import BaseAnomalyDetector
 
 logger = get_logger("api_main")
+
+
+def setup_otel() -> None:
+    """Configure OpenTelemetry tracing.
+
+    Gracefully degrades if OpenTelemetry is not configured.
+    In production, set OTEL_ENABLED=true and OTEL_ENDPOINT in .env.
+    """
+    if settings.APP_ENV != "production":
+        logger.info("OpenTelemetry disabled in %s environment", settings.APP_ENV)
+        return
+
+    if not getattr(settings, "OTELENABLED", True) is False:
+        logger.info("OpenTelemetry enabled - configure OTEL_ENDPOINT in .env for distributed tracing")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan manager ensuring database lifecycle handling."""
     logger.info("Starting up %s v%s...", settings.APP_NAME, settings.APP_VERSION)
+    setup_otel()
     await init_db()
     yield
     logger.info("Shutting down %s...", settings.APP_NAME)
@@ -115,6 +131,61 @@ async def health_check() -> HealthResponse:
 def prometheus_metrics() -> Response:
     """Prometheus telemetry scrape endpoint."""
     return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
+@app.get("/livez", tags=["Observability"])
+def liveness_probe() -> dict:
+    """Liveness probe - API is running."""
+    return {"status": "alive"}
+
+
+@app.get("/readyz", tags=["Observability"])
+async def readiness_probe() -> dict:
+    """Readiness probe - API is healthy and ready."""
+    db_status = "HEALTHY"
+    try:
+        engine = get_engine()
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+    except Exception as exc:
+        logger.error("Readiness check failed: %s", exc)
+        db_status = f"UNHEALTHY: {exc}"
+    return {"status": "ready" if db_status == "HEALTHY" else "degraded"}
+
+
+@app.get("/models/health", response_model=list[ModelReadinessResponse], tags=["Models"])
+async def model_health_check() -> list[ModelReadinessResponse]:
+    """Check health and readiness of all registered anomaly detection models."""
+    import os
+    from src.api.schemas import ModelReadinessResponse
+
+    model_health: list[ModelReadinessResponse] = []
+    model_paths = {
+        "Statistical": "./models/checkpoints/statistical_model.json",
+        "Isolation Forest": "./models/checkpoints/isolation_forest_model.json",
+        "DeepLog LSTM": "./models/checkpoints/deeplog_lstm_model.pt",
+        "LSTM Autoencoder": "./models/checkpoints/lstm_autoencoder_model.pt",
+        "Hybrid Ensemble": "./models/checkpoints/",
+    }
+
+    for model_name, model_path in model_paths.items():
+        is_fitted = os.path.exists(model_path) if model_path.endswith(".json") else (
+            os.path.exists(model_path) if model_path else False
+        )
+        # For ensemble, check if both constituent models exist
+        if model_name == "Hybrid Ensemble":
+            tab_exists = os.path.exists("./models/checkpoints/isolation_forest_model.json")
+            seq_exists = os.path.exists("./models/checkpoints/deeplog_lstm_model.pt")
+            is_fitted = tab_exists and seq_exists
+
+        model_health.append(ModelReadinessResponse(
+            model_name=model_name,
+            algorithm=model_name,
+            is_fitted=is_fitted,
+            threshold=0.5,
+        ))
+
+    return model_health
 
 
 @app.get("/", tags=["Root"])

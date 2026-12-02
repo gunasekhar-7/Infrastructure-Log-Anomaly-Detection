@@ -197,6 +197,16 @@ class HealthResponse(BaseModel):
     timestamp: datetime = Field(default_factory=datetime.utcnow)
 
 
+class ModelReadinessResponse(BaseModel):
+    """Model readiness and status response."""
+    model_name: str
+    algorithm: str
+    is_fitted: bool
+    threshold: float
+    last_score_mean: float | None = None
+    last_score_std: float | None = None
+
+
 # =============================================================================
 # MODEL REGISTRY & BENCHMARK SCHEMAS
 # =============================================================================

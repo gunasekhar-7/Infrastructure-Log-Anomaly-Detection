@@ -51,7 +51,7 @@ flowchart TD
 
 ### Step 1: Clone and Configure Environment
 ```bash
-git clone https://github.com/placeholder/logpulse-anomalyguard.git
+git clone https://github.com/gunasekhar-7/Infrastructure-Log-Anomaly-Detection
 cd "Infrastructure Log Anomaly Detection"
 
 # Copy environment configuration

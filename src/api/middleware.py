@@ -10,7 +10,7 @@ from starlette.responses import JSONResponse, Response
 
 from config.logging import get_logger
 from config.settings import settings
-from src.api.telemetry import HTTP_REQUEST_DURATION_SECONDS, HTTP_REQUESTS_TOTAL
+from src.api.telemetry import HTTP_REQUEST_DURATION_SECONDS, HTTP_REQUESTS_TOTAL, RATE_LIMIT_EXCEEDED_TOTAL
 
 logger = get_logger("api_middleware")
 
@@ -104,6 +104,7 @@ class RateLimitingMiddleware(BaseHTTPMiddleware):
         if len(self.clients[client_ip]) >= self.rpm:
             retry_after = int(self.window_sec - (now - self.clients[client_ip][0])) + 1
             logger.warning("Rate limit exceeded for IP %s (Max: %d/min)", client_ip, self.rpm)
+            RATE_LIMIT_EXCEEDED_TOTAL.labels(client_ip=client_ip).inc()
             return JSONResponse(
                 status_code=429,
                 content={

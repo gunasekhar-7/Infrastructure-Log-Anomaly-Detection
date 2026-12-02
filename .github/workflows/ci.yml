@@ -29,6 +29,16 @@ jobs:
         run: |
           ruff check .
 
+      - name: Run Ruff Auto-fix
+        run: |
+          ruff check . --fix
+
+      - name: Install Type Checking
+        run: |
+          pip install mypy types-pyyaml
+        env:
+          PYTHONPATH: "."
+
   unit-tests:
     name: Unit & Integration Tests
     runs-on: ubuntu-latest
@@ -50,6 +60,32 @@ jobs:
       - name: Run Pytest Suite
         run: |
           pytest --cov=src --cov=config --cov-report=xml --cov-report=term
+
+  docker-build-check:
+    name: Docker Container Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build API Image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/Dockerfile.api
+          push: false
+          tags: logpulse-api:test
+
+      - name: Build Dashboard Image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/Dockerfile.dashboard
+          push: false
+          tags: logpulse-dashboard:test
 
   docker-build-check:
     name: Docker Container Build

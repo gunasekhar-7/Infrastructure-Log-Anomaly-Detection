@@ -164,7 +164,7 @@ Evaluated on the official **HDFS Loghub Benchmark** (1,540 train blocks, 226 val
 
 ```bash
 # 1. Clone repository
-git clone https://github.com/placeholder/logpulse-anomalyguard.git
+git clone https://github.com/gunasekhar-7/Infrastructure-Log-Anomaly-Detection.git
 cd "Infrastructure Log Anomaly Detection"
 
 # 2. Launch container stack in detached mode

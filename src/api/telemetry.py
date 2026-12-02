@@ -63,3 +63,11 @@ INCIDENTS_ACTIVE_GAUGE = _get_or_create_metric(
     ["severity"],
 )
 
+# 5. Rate Limiting Metrics
+RATE_LIMIT_EXCEEDED_TOTAL = _get_or_create_metric(
+    Counter,
+    "logpulse_rate_limit_exceeded_total",
+    "Total number of requests denied due to rate limiting",
+    ["client_ip"],
+)
+
